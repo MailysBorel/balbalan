@@ -55,7 +55,7 @@ export function NextGP() {
   return (
     <section className="sec"><div className="empty f1-none">Pas de F1 ce jour-là.</div>
       <h2 className="mono">{started ? 'Grand Prix en cours' : 'Prochain Grand Prix'} · {s[0].leagueName}</h2>
-      {s.map(m => <RaceCard key={m.id} m={m} />)}
+      <div className="cards">{s.map(m => <RaceCard key={m.id} m={m} />)}</div>
     </section>);
 }
 
@@ -75,14 +75,15 @@ export function RaceHero({ m }) {
 export function RaceDetail({ m, has, toggle }) {
   const date = new Date(m.start).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
   return (
-    <>
+    <div className="mlay"><div className="mlay-l">
       <div className="board race-board">
         {m.state === 'live' ? <span className="badge">LIVE · {m.status}</span> : <span className="mono">{m.state === 'post' ? 'Terminé' : date}</span>}
         <h1 className="gp">{m.leagueName}</h1>
         <span className="sess">{m.session}</span>
         {m.circuit && <span className="mono">{m.circuit}</span>}
         {m.state === 'pre' && <div className="score">{hm(m.start)}</div>}
-      </div>
+      </div></div>
+      <div className="mlay-r">
       {m.results.length ? (
         <div className="panel f1-table">
           {m.results.map(r => {
@@ -92,7 +93,7 @@ export function RaceDetail({ m, has, toggle }) {
                 <b className="pos">{r.pos ?? '–'}</b>
                 <i className="team-bar" style={{ background: r.color || 'var(--line)' }} />
                 <span className="who">
-                  <span className="nm">{r.flag && <img src={r.flag} alt="" loading="lazy" />}{r.name}</span>
+                  <span className="nm">{r.flag && <img src={r.flag} alt="" loading="lazy" />}<span className="full">{r.name}</span><span className="short">{r.short}</span></span>
                   <span className="mono">{[r.team, r.grid && `grille ${r.grid}`].filter(Boolean).join(' · ')}</span>
                 </span>
                 <span className="f1-res">
@@ -105,6 +106,6 @@ export function RaceDetail({ m, has, toggle }) {
           })}
         </div>
       ) : <div className="empty">{m.state === 'pre' ? `Classement disponible dès le début de la séance (${hm(m.start)}).` : 'Classement pas encore disponible.'}</div>}
-    </>
+    </div></div>
   );
 }

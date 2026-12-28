@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useFavs } from '../../../../../components/extra';
+import { TennisPhoto } from '../../../../../components/photo';
 
 const RES = { V: 'Victoire', N: 'Nul', D: 'Défaite' };
 const date = d => new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
@@ -37,14 +38,15 @@ export default function Team() {
       <button className="back" onClick={() => (history.length > 1 ? router.back() : router.push('/'))}>← <span className="mono">Retour</span></button>
       {d?.error ? <div className="empty">{sport === 'tennis' ? 'Joueur introuvable' : 'Équipe introuvable'} ou données indisponibles.</div>
         : !t ? <><div className="skel big" /><div className="skel" /><div className="skel" /></>
-        : <>
+        : <div className="mlay"><div className="mlay-l">
           <div className="board">
-            {sport === 'tennis' ? <PlayerPhoto t={t} /> : t.logo && <span className="av logo"><img src={t.logo} alt="" /></span>}
+            {sport === 'tennis' ? <TennisPhoto t={t} /> : t.logo && <span className="av logo"><img src={t.logo} alt="" /></span>}
             <h1 className="tname">{t.name}</h1>
             {t.details && <span className="mono">{t.details}</span>}
             {t.record && <span className="mono">Bilan {t.recordLeague} {sport === 'foot' ? '(V-N-D)' : '(V-D)'} · {t.record}</span>}
             <button className={'fav ' + (has(sport, t.name) ? 'on' : '')} onClick={() => toggle(sport, t)}>{has(sport, t.name) ? '★ Suivi' : '☆ Suivre'}</button>
           </div>
+          </div><div className="mlay-r">
           {form.length > 0 && <section className="sec"><h2 className="mono">Forme · {form.length} derniers matchs</h2>
             <div className="form">{form.map(m => <span key={m.id} className={'res big r' + m.result} title={`${RES[m.result]} contre ${m.opp.name}`}>{m.result}</span>)}</div></section>}
           {d.next.length > 0 && <section className="sec"><h2 className="mono">Prochains matchs</h2>
@@ -52,14 +54,9 @@ export default function Team() {
           <section className="sec"><h2 className="mono">Derniers matchs</h2>
             {d.past.length ? <div className="panel list">{d.past.map(m => <Row key={m.id} m={m} />)}</div>
               : <div className="empty">Aucun match joué pour l’instant.</div>}</section>
-        </>}
+        </div></div>}
     </div>
   );
 }
 
-// Photo du joueur (si ESPN en a une) avec son drapeau ; sinon le drapeau seul.
-function PlayerPhoto({ t }) {
-  const [bad, setBad] = useState(false);
-  if (!bad) return <span className="av photo"><img src={t.photo} alt="" onError={() => setBad(true)} />{t.logo && <img className="flag-badge" src={t.logo} alt="" />}</span>;
-  return t.logo ? <span className="av flag"><img src={t.logo} alt="" /></span> : null;
-}
+

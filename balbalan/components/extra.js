@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { MatchCard } from './ui';
+import { TennisPhoto } from './photo';
 import { norm, toFrench } from '../lib/countries';
 import { LABELS, getPrefs, setPrefs, status as pushStatus, enable as enablePush, disable as disablePush, sync as syncPush, onFavAdded, lastError as lastPushError } from '../lib/push-client';
 
@@ -54,14 +55,14 @@ export function CompGroups({ list, sport }) {
             {groupBy(t.list, m => m.draw || 'Simple', m => DRAWS.indexOf(m.draw)).map(d => (
               <div className="sec" key={d.name}>
                 <h3 className="mono draw">{d.name} · {d.list.length}</h3>
-                {d.list.map(m => <MatchCard key={m.id} m={m} label={m.round || ''} />)}
+                <div className="cards">{d.list.map(m => <MatchCard key={m.id} m={m} label={m.round || ''} />)}</div>
               </div>))}
           </Group>))}
       </Group>));
   }
   return groupBy(list, m => m.leagueName, m => m.order ?? 99).map(g => (
     <Group key={g.name} k={sport + ':' + g.name} name={g.name} items={g.list} level={1} {...st}>
-      {g.list.map(m => <MatchCard key={m.id} m={m} />)}
+      <div className="cards">{g.list.map(m => <MatchCard key={m.id} m={m} />)}</div>
     </Group>));
 }
 
@@ -93,7 +94,10 @@ export function DateStrip({ off, set }) {
 }
 
 const cells = r => (<><span>{r.rank}</span>
-  <span className="team">{r.color && <i className="swatch" style={{ background: r.color }} />}{r.logo && <img src={r.logo} alt="" loading="lazy" />}{toFrench(r.name) || r.name}</span>
+  <span className="team">{r.color && <i className="swatch" style={{ background: r.color }} />}
+    {/* tennis : photo (ESPN, sinon Wikipédia) avec le drapeau en pastille ; sinon logo / drapeau */}
+    {'photo' in r ? <TennisPhoto t={{ name: r.name, photo: r.photo, logo: r.logo }} alt={r.wiki ?? null} small />
+      : r.logo && <img src={r.logo} alt="" loading="lazy" />}{toFrench(r.name) || r.name}</span>
   {r.cols.map((c, k) => <b key={k}>{c ?? '–'}</b>)}</>);
 export function Standings({ sport }) {
   const [g, setG] = useState(null);
@@ -110,13 +114,22 @@ export function Standings({ sport }) {
   return (
     <>
       <div className="chips scroll">{g.map((x, k) => <button key={k} className={'chip ' + (k === i ? 'on' : '')} onClick={() => { setI(k); try { sessionStorage.setItem('standings:' + sport, k); } catch {} }}>{x.name}</button>)}</div>
-      <div className="panel table" style={{ "--n": cur.cols.length }}>
-        <div className="tr th"><span>#</span><span>{sport === 'tennis' ? 'Joueur' : sport === 'f1' ? (cur.name === 'Pilotes' ? 'Pilote' : 'Écurie') : 'Équipe'}</span>{cur.cols.map(c => <b key={c}>{c}</b>)}</div>
-        {cur.rows.map(r => (
-          (r.id ? <Link className="tr link" href={`/team/${sport}/${r.league}/${r.id}`} key={r.rank + r.name}>{cells(r)}</Link>
-            : <div className="tr" key={r.rank + r.name}>{cells(r)}</div>)))}
-      </div>
+      <StandingsTable g={cur} sport={sport} />
     </>
+  );
+}
+
+// Un tableau de classement ; hl = identifiants des équipes à mettre en couleur (celles du match, dans la page match)
+export function StandingsTable({ g, sport, hl = [] }) {
+  return (
+    <div className="panel table" style={{ "--n": g.cols.length }}>
+      <div className="tr th"><span>#</span><span>{sport === 'tennis' ? 'Joueur' : sport === 'f1' ? (g.name === 'Pilotes' ? 'Pilote' : 'Écurie') : 'Équipe'}</span>{g.cols.map(c => <b key={c}>{c}</b>)}</div>
+      {g.rows.map(r => {
+        const cls = 'tr' + (r.id && hl.includes(r.id) ? ' hl' : '');
+        return r.id ? <Link className={cls + ' link'} href={`/team/${sport}/${r.league}/${r.id}`} key={r.rank + r.name}>{cells(r)}</Link>
+          : <div className={cls} key={r.rank + r.name}>{cells(r)}</div>;
+      })}
+    </div>
   );
 }
 

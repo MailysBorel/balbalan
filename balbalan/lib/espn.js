@@ -3,6 +3,8 @@
 import { toEnglish, toFrench, norm } from './countries';
 import { soccerEvents, soccerLineups, statLabel } from './soccer';
 import { f1Sessions, f1Standings } from './f1';
+import { statGroups, footPlays, keyPlayers } from './matchstats';
+import { photosFor } from './photo';
 const BASE = 'https://site.api.espn.com/apis/site/v2/sports';
 export const SPORTS = {
   foot: {
@@ -47,8 +49,9 @@ function side(c) {
   if (!t || !(t.displayName || t.name)) return { ...TBD, lines: (c.linescores || []).map(l => l.value ?? l.displayValue) };
   const fr = toFrench(t.displayName || t.name); // sélections nationales en français (« Belgium » → « Belgique »)
   return {
+    id: String(c.team?.id ?? c.id ?? ''), // pour retrouver l'équipe dans le classement de la compétition
     name: fr || t.displayName || t.name || '?',
-    short: fr || t.shortDisplayName || t.shortName || t.displayName || t.abbreviation || '?',
+    short: fr || t.shortDisplayName || t.shortName || (c.team && t.name && t.name !== t.displayName ? t.name : null) || t.displayName || t.abbreviation || '?',
     score: c.score ?? null,
     logo: t.logo || t.logos?.[0]?.href || t.flag?.href || null,
     photo: c.athlete && /^\d+$/.test(c.id || '') ? `https://a.espncdn.com/combiner/i?img=/i/headshots/tennis/players/full/${c.id}.png&w=192&h=140` : null,
@@ -111,13 +114,14 @@ export async function scoreboard(sport, date) {
     for (const ev of d.events || []) {
       // tennis : les matchs sont rangés par tableau (simple messieurs, double dames…)
       const comps = ev.competitions?.length ? ev.competitions
-        : (ev.groupings || []).flatMap(g => (g.competitions || []).map(c => ({ ...c, _draw: g.grouping?.slug || g.grouping?.displayName || '' })));
+        : (ev.groupings || []).flatMap(g => (g.competitions || []).map(c => ({ ...c, _draw: g.grouping?.slug || g.grouping?.displayName || '', _drawId: g.grouping?.id })));
       for (const c of comps) {
         const k = l + ':' + (c.id || ev.id); if (seen.has(k)) continue; seen.add(k);
         const tour = ev.shortName || ev.name || lg;
         const m = toMatch(ev, c, sport, l, sport === 'tennis' ? tour + (/doubles/i.test(c._draw) ? ' · Double' : '') : NAMES[l] || lg);
         m.order = S.leagues.indexOf(l); // ordre d'affichage des compétitions
-        if (sport === 'tennis') Object.assign(m, { circuit: circuit(l, tour), tournament: tour, draw: draw(c._draw), round: round(c.round?.displayName) });
+        if (sport === 'tennis') Object.assign(m, { circuit: circuit(l, tour), tournament: tour, draw: draw(c._draw), round: round(c.round?.displayName),
+          eventId: String(ev.id || ''), drawId: c._drawId ? String(c._drawId) : '' }); // pour retrouver le tableau du tournoi (lib/bracket.js)
         out.push(m);
       }
     }
@@ -130,10 +134,13 @@ export async function matchDetail(sport, league, id) {
   const d = await get(`${BASE}/${S.path}/${league}/summary?event=${id}`);
   const hc = d.header?.competitions?.[0];
   const match = hc ? toMatch({ id }, hc, sport, league, d.header?.league?.abbreviation || league) : null;
-  let stats = [];
+  let stats = [], groups = [], plays = null, players = [];
   const teams = d.boxscore?.teams || [];
   if (teams.length === 2) {
     const [t0, t1] = teams[0].homeAway === 'away' ? [teams[1], teams[0]] : teams;
+    groups = statGroups(sport, t0.statistics, t1.statistics); // stats par thème, en français (onglet Stats)
+    if (sport === 'foot') plays = footPlays(d.commentary, t0.team?.displayName); // domination + carte des tirs
+    players = keyPlayers(sport, d, t0.team?.id); // joueurs clés du match
     const map = new Map((t1.statistics || []).map(s => [s.name, s]));
     let list = (t0.statistics || []).filter(s => map.has(s.name) && s.displayValue != null);
     if (sport === 'foot') { // stats choisies, dans cet ordre, libellés en français
@@ -150,7 +157,29 @@ export async function matchDetail(sport, league, id) {
     : (d.keyEvents || []).filter(e => e.text || e.type?.text)
       .map(e => ({ time: e.clock?.displayValue || '', text: e.text || e.type?.text })).reverse().slice(0, 12);
   const lineups = sport === 'foot' ? soccerLineups(d.rosters, d.keyEvents) : null;
-  return { match, stats, events, lineups };
+  const flow = sport === 'basket' ? scoreFlow(d.plays) : null;
+  return { match, stats, groups, plays, players, events, lineups, flow };
+}
+
+// Basket : courbe du match = score après chaque panier, en minutes de jeu écoulées
+// (4 quart-temps de 12 min, prolongations de 5 min). [{ t, h, a, p }] : minute, score domicile / extérieur, période.
+const PER = p => (p <= 4 ? 12 : 5);
+function scoreFlow(plays) {
+  if (!plays?.length) return null;
+  const left = c => { const s = String(c || '0'); if (s.includes(':')) { const [m, x] = s.split(':'); return +m + +x / 60; } return +s / 60; };
+  const out = [{ t: 0, h: 0, a: 0, p: 1 }];
+  for (const x of plays) {
+    const p = +x.period?.number || 1, h = +x.homeScore, a = +x.awayScore;
+    if (!Number.isFinite(h) || !Number.isFinite(a)) continue;
+    const last = out[out.length - 1];
+    if (h === last.h && a === last.a) continue; // le score n'a pas bougé
+    let t = 0; for (let i = 1; i < p; i++) t += PER(i);
+    t += Math.min(PER(p), Math.max(0, PER(p) - left(x.clock?.displayValue)));
+    out.push({ t: Math.round(Math.max(t, last.t) * 100) / 100, h, a, p });
+  }
+  const p = Math.max(...plays.map(x => +x.period?.number || 1));
+  let end = 0; for (let i = 1; i <= Math.max(4, p); i++) end += PER(i);
+  return out.length > 1 ? { points: out, end, periods: Math.max(4, p) } : null;
 }
 
 export const NAMES = { 'fra.1': 'Ligue 1', 'eng.1': 'Premier League', 'esp.1': 'LaLiga', 'ita.1': 'Serie A', 'ger.1': 'Bundesliga', 'uefa.champions': 'Ligue des champions', 'uefa.nations': 'Ligue des nations', 'fifa.friendly': 'Match amical', 'fifa.worldq.uefa': 'Qualif. Mondial · Europe', 'uefa.euroq': 'Qualif. Euro', 'fifa.world': 'Coupe du monde', 'uefa.euro': 'Euro',
@@ -162,20 +191,29 @@ const stat = (e, n) => e.stats?.find(s => s.name === n || s.type === n);
 // NBA : pourcentage de victoires à la française (0.846 → « 85 % ») et conférences traduites
 const pct = v => (v == null ? '–' : `${Math.round(v * 100)} %`);
 const conf = n => /east/i.test(n) ? 'Est' : /west/i.test(n) ? 'Ouest' : n.replace(' Conference', '');
-export async function standings(sport) {
+// league : une seule compétition (onglet « Classement » de la page match) ; sinon toutes celles qui ont un classement
+export async function standings(sport, league) {
   const S = SPORTS[sport];
   if (sport === 'f1') return f1Standings();
   if (sport === 'tennis') {
     const res = await Promise.allSettled(S.leagues.map(l => get(`${BASE}/tennis/${l}/rankings`).then(d => ({ l, d }))));
-    return res.filter(r => r.status === 'fulfilled').map(({ value: { l, d } }) => ({
+    const groups = res.filter(r => r.status === 'fulfilled').map(({ value: { l, d } }) => ({
       name: NAMES[l], cols: ['Pts'],
       rows: (d.rankings?.[0]?.ranks || []).slice(0, 100).map((r, i) => {
         const a = r.athlete || {}, f = a.flag;
-        return { id: a.id || null, league: l, rank: r.current ?? i + 1, name: a.displayName || a.name || '?', logo: typeof f === 'string' ? f : f?.href || null, cols: [r.points ?? '–'] };
+        return { id: a.id || null, league: l, rank: r.current ?? i + 1, name: a.displayName || a.name || '?', logo: typeof f === 'string' ? f : f?.href || null, cols: [r.points ?? '–'],
+          photo: /^\d+$/.test(String(a.id || '')) ? `https://a.espncdn.com/combiner/i?img=/i/headshots/tennis/players/full/${a.id}.png&w=96&h=70` : null };
       }),
     })).filter(g => g.rows.length);
+    // photo Wikipédia en secours de celle d'ESPN (annuaire hebdomadaire, voir lib/photo.js)
+    try {
+      const wiki = await photosFor(groups.flatMap(g => g.rows.map(r => r.name)));
+      for (const g of groups) for (const r of g.rows) if (wiki[r.name]) r.wiki = wiki[r.name];
+    } catch {}
+    return groups;
   }
-  const res = await Promise.allSettled((S.standings || S.leagues).map(l => get(`https://site.api.espn.com/apis/v2/sports/${S.path}/${l}/standings`).then(d => ({ l, d }))));
+  const list = league ? [league] : S.standings || S.leagues;
+  const res = await Promise.allSettled(list.map(l => get(`https://site.api.espn.com/apis/v2/sports/${S.path}/${l}/standings`).then(d => ({ l, d }))));
   const groups = [];
   for (const r of res) {
     if (r.status !== 'fulfilled') continue;
@@ -184,7 +222,7 @@ export async function standings(sport) {
       const es = c.standings?.entries || []; if (!es.length) continue;
       let rows = es.map(e => {
         const t = e.team || {}, v = n => stat(e, n);
-        const base = { id: t.id || null, league: l, name: t.shortDisplayName || t.displayName || '?', logo: t.logos?.[0]?.href || t.logo || null };
+        const base = { id: t.id ? String(t.id) : null, league: l, name: t.shortDisplayName || t.displayName || '?', logo: t.logos?.[0]?.href || t.logo || null };
         return sport === 'basket'
           ? { ...base, k: -(v('winPercent')?.value ?? 0), cols: [v('wins')?.displayValue, v('losses')?.displayValue, pct(v('winPercent')?.value)] }
           : { ...base, k: v('rank')?.value ?? 1000 - (v('points')?.value ?? 0), cols: [v('gamesPlayed')?.displayValue, v('pointDifferential')?.displayValue, v('points')?.displayValue] };

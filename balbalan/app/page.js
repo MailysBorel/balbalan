@@ -66,7 +66,7 @@ export default function Home() {
     : favs.some(f => f.sport === sport && (f.name === m.home.name || f.name === m.away.name)));
   const hero = live[0];
   const Sec = ({ t, list }) => list.length ? (
-    <section className="sec"><h2 className="mono">{t} · {list.length}</h2>{list.map(m => <MatchCard key={m.id} m={m} />)}</section>) : null;
+    <section className="sec"><h2 className="mono">{t} · {list.length}</h2><div className="cards">{list.map(m => <MatchCard key={m.id} m={m} />)}</div></section>) : null;
   const chips = <div className="chips">{SPORTS.map(([k, n]) => <button key={k} className={'chip ' + (sport === k ? 'on' : '')} onClick={() => setSport(k)}>{n}</button>)}</div>;
 
   return (

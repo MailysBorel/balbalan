@@ -55,7 +55,7 @@ a{color:inherit;text-decoration:none}button{cursor:pointer;font:inherit}
 .tr:last-child{border:0}.tr>span:first-child{font:700 12px var(--mono);color:var(--muted)}.tr b{font:700 12px var(--mono);text-align:right}
 .tr b:last-child{color:var(--accent)}.th{font:500 10px var(--mono)!important;color:var(--muted);text-transform:uppercase}.th b{color:var(--muted)!important;font-size:10px}
 .tr .team{font-size:14px}
-.fav{border:1px solid var(--line);background:none;color:var(--muted);border-radius:999px;padding:6px 12px;font:600 12px var(--sans)}
+.fav{border:1px solid var(--line);background:none;color:var(--muted);border-radius:999px;padding:6px 12px;font:600 12px var(--sans);white-space:nowrap}
 .fav.on{border-color:var(--accent);color:var(--accent)}
 
 .sheet-bg{position:fixed;inset:0;z-index:50;background:rgba(5,6,24,.6);display:flex;align-items:flex-end;justify-content:center;animation:fade .25s ease}
@@ -104,7 +104,7 @@ a{color:inherit;text-decoration:none}button{cursor:pointer;font:inherit}
 .draw{color:var(--accent);margin-top:4px}
 .sides{display:flex;justify-content:space-between;gap:12px;width:100%}
 .side{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:8px}
-.side .nm{font-weight:700;line-height:1.25;overflow-wrap:anywhere}
+.side .nm{font-weight:700;line-height:1.25;overflow-wrap:break-word}
 .av{position:relative;display:flex;align-items:center;justify-content:center;gap:4px;width:76px;height:76px}
 .av.photo{border-radius:50%;background:var(--surface2)}
 .av.photo>img:first-child{width:100%;height:100%;border-radius:50%;object-fit:cover;object-position:top}
@@ -190,3 +190,149 @@ button.back{background:none;border:0;color:var(--text);padding:0;text-align:left
 /* classement constructeurs : couleur de l'écurie */
 .swatch{flex:none;width:4px;height:18px;border-radius:2px}
 .f1-none{padding:14px 20px}
+/* ---------- Petits écrans ---------- */
+/* noms : complets, ou courts sous 440 px (« Philadelphia 76ers » → « 76ers », « Max Verstappen » → « M. Verstappen ») */
+.nm .short{display:none}
+@media (max-width:440px){.nm .full{display:none}.nm .short{display:inline}}
+.f1-row .who .mono{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* rangée des sports : défile au doigt si elle ne tient pas */
+.chips{overflow-x:auto;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}.chips .chip{flex:none}
+/* très petits téléphones (iPhone SE…) */
+@media (max-width:360px){
+  .head-r .mono{display:none}
+  .chip{padding:9px 14px}
+  .seg button{font-size:12px;padding:10px 6px}
+}
+/* ---------- Page match : classement et tableau ---------- */
+/* équipes du match dans le classement */
+.tr.hl{background:color-mix(in srgb,var(--accent) 12%,transparent);margin:0 -10px;padding-left:10px;padding-right:10px;border-radius:10px}
+.tr.hl .team{color:var(--accent)}
+/* onglets : 4 pour le foot (Stats, Temps forts, Compos, Classement) → pas de retour à la ligne */
+.seg button{white-space:nowrap;min-width:0}
+@media (max-width:400px){.seg button{font-size:12px;padding:10px 4px}}
+/* tennis : tours du tableau, repliables */
+.round{background:var(--surface);border-radius:20px;padding:4px 14px}
+.round summary{display:flex;justify-content:space-between;align-items:center;padding:12px 2px;font-weight:700;cursor:pointer;list-style:none}
+.round summary::-webkit-details-marker{display:none}
+.round summary::after{content:'';width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);margin-left:10px;margin-top:-4px}
+.round[open] summary::after{transform:rotate(-135deg);margin-top:4px}
+.round summary span:first-child{flex:1}
+.round>.sec{padding-bottom:12px}
+.round .card{background:var(--bg)}
+.round .this .card{outline:1.5px solid var(--accent)}
+/* ---------- Tennis : tableau en arbre ---------- */
+.br-nav{display:flex;justify-content:space-between;gap:8px}
+.br-nav button{border:0;border-radius:12px;padding:9px 12px;background:var(--surface);color:var(--text);font:700 11px var(--mono);letter-spacing:.06em;text-transform:uppercase}
+.br-nav button:disabled{opacity:.35}
+.br-heads{display:grid;grid-template-columns:repeat(var(--n,2),1fr);font:700 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);text-align:center}
+.br{display:grid;grid-template-columns:repeat(var(--n,2),minmax(0,1fr))}
+/* chaque colonne a la même hauteur ; ses matchs se répartissent également → chaque match tombe entre ses deux « parents » */
+.br-col{display:flex;flex-direction:column;min-width:0}
+.br-slot{flex:1;display:flex;align-items:center;position:relative;padding:5px 14px 5px 0}
+.br-col.next .br-slot{padding-left:10px;padding-right:0}
+/* traits : du match vers la droite, puis vertical jusqu'au milieu de la paire (= au match du tour suivant) */
+.br-col:not(.last) .br-slot::after{content:'';position:absolute;right:0;width:14px;border-right:1.5px solid var(--line)}
+.br-col:not(.last) .br-slot:nth-child(odd)::after{top:50%;height:50%;border-top:1.5px solid var(--line);border-top-right-radius:6px}
+.br-col:not(.last) .br-slot:nth-child(even)::after{bottom:50%;height:50%;border-bottom:1.5px solid var(--line);border-bottom-right-radius:6px}
+.br-col.next .br-slot::before{content:'';position:absolute;left:0;top:50%;width:10px;border-top:1.5px solid var(--line)}
+.br-slot>a,.br-slot>.br-game{flex:1;min-width:0}
+.br-game{background:var(--surface);border-radius:12px;padding:7px 9px;display:flex;flex-direction:column;gap:5px;border:1.5px solid transparent}
+.br-game.live{border-color:var(--live)}
+.br-game.this{border-color:var(--accent)}
+.br-p{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:500;color:var(--muted);min-width:0}
+.br-p.w{color:var(--text);font-weight:700}
+.br-p img{width:16px;height:11px;object-fit:cover;border-radius:2px;flex:none}
+.br-p .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.br-p em{font-style:normal;color:var(--muted);font-weight:400}
+.br-p b{font:800 13px var(--disp);color:var(--muted)}.br-p.w b{color:var(--accent)}
+.br-game.live .br-p b{color:var(--text)}
+.br-p.tbd .nm{font-style:italic;opacity:.6}
+/* ---------- Basket : courbe du match ---------- */
+/* couleurs des deux équipes : voir .app{--home-c…} plus bas */
+/* couleurs des deux équipes dans les graphiques : domicile = couleur du sport (vert foot, orange basket), extérieur = lavande de l'app.
+   Séparation vérifiée (daltonisme compris) avec le validateur dataviz ; la légende de chaque graphique nomme les équipes. */
+.app{--home-c:var(--accent);--away-c:#8A8FC7}
+.flow{gap:12px}
+.flow-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.flow-key{display:flex;align-items:center;gap:6px;font:600 11px var(--sans);color:var(--muted)}
+.flow-key i{width:10px;height:10px;border-radius:3px;margin-left:6px}
+.flow-plot{position:relative;touch-action:pan-y}
+.flow-plot svg{display:block;width:100%;height:auto;overflow:visible}
+.fl-grid{stroke:var(--line);stroke-width:1;stroke-dasharray:2 3}
+.fl-zero{stroke:var(--muted);stroke-width:1;opacity:.6}
+.fl-tick{fill:var(--muted);font:600 9px var(--mono)}
+.fl-area.home{fill:var(--home-c);opacity:.22}.fl-area.away{fill:var(--away-c);opacity:.22}
+.fl-line{fill:none;stroke-width:2;stroke-linejoin:round}.fl-line.home{stroke:var(--home-c)}.fl-line.away{stroke:var(--away-c)}
+.fl-cross{stroke:var(--text);stroke-width:1;opacity:.5}
+.fl-dot{stroke:var(--surface);stroke-width:2}.fl-dot.home{fill:var(--home-c)}.fl-dot.away{fill:var(--away-c)}
+.fl-tip{position:absolute;top:-6px;transform:translate(-50%,-100%);background:var(--surface2);border-radius:10px;padding:6px 10px;display:flex;flex-direction:column;align-items:center;gap:2px;white-space:nowrap;pointer-events:none;font-size:13px;box-shadow:0 6px 18px rgb(0 0 0/.35)}
+.flow-facts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.flow-facts span{display:flex;flex-direction:column;gap:2px;font:500 10px var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.flow-facts b{font:800 16px var(--disp);color:var(--text);text-transform:none;letter-spacing:0}
+.flow-table summary{font:600 12px var(--sans);color:var(--muted);cursor:pointer}
+.flow-table table{width:100%;margin-top:8px;border-collapse:collapse;font-size:13px}
+.flow-table th{font:600 10px var(--mono);color:var(--muted);text-align:left;padding:4px 0;text-transform:uppercase}
+.flow-table td{padding:5px 0;border-top:1px solid var(--line)}
+/* ---------- Stats par thème ---------- */
+.stat-group{gap:14px}
+.stat-group h3{font:700 15px var(--disp);margin:0}
+.stat .r .sv{display:flex;flex-direction:column;font:700 13px var(--mono);color:var(--muted);text-align:left;flex:none;min-width:64px}
+.stat .r .sv:last-child{text-align:right;align-items:flex-end}
+.stat .r .sv.lead{color:var(--text)}
+.stat .r .sv small{font:500 10px var(--mono);color:var(--muted)}
+/* barre de comparaison : la meilleure valeur en couleur du sport, l'autre en gris */
+.bar.duo i,.bar.duo i:first-child{background:var(--line)}.bar.duo i.w{background:var(--accent)}
+/* ---------- Domination ---------- */
+.mo.home{fill:var(--home-c)}.mo.away{fill:var(--away-c)}.mo.dim{opacity:.35}
+.mo-goal{stroke:var(--surface);stroke-width:2}.mo-goal.home{fill:var(--home-c)}.mo-goal.away{fill:var(--away-c)}
+.flow-facts.two{grid-template-columns:1fr 1fr}
+.viz-note{margin:0;font-size:11px;color:var(--muted);line-height:1.4}
+/* ---------- Carte des tirs ---------- */
+.pitch rect,.pitch line,.pitch circle,.pitch path{fill:none;stroke:var(--line);stroke-width:.35}
+.pitch>rect:first-child{fill:color-mix(in srgb,var(--bg) 70%,#0d2b2b)}
+.pitch .spot{fill:var(--line)}
+.pitch-dir{fill:var(--muted);font:600 2.4px var(--mono)}
+.shot{stroke-width:.5}
+.shot.home{fill:var(--home-c);stroke:var(--home-c)}.shot.away{fill:var(--away-c);stroke:var(--away-c)}
+.shot.off,.shot.blocked,.shot.post{fill:transparent}
+.shot.goal{stroke:var(--text);stroke-width:.6}
+.shot.sel{stroke:var(--text);stroke-width:.7}
+.shot-f{margin-top:-2px}
+.shot-legend{display:flex;flex-wrap:wrap;gap:6px 14px;font:500 11px var(--sans);color:var(--muted)}
+.shot-legend span{display:flex;align-items:center;gap:6px}
+.lg{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--muted)}
+.lg.goal{background:var(--muted);box-shadow:0 0 0 1.5px var(--text)}.lg.on{background:var(--muted)}
+.fl-tip span{font-size:12px}
+/* ---------- Joueurs clés ---------- */
+.kp{gap:4px}
+.kp .flow-head{margin-bottom:6px}
+.kp-row{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.kp-row:first-of-type{border-top:0}
+.kp-av{width:44px;height:44px;border-radius:50%;background:var(--surface2);display:grid;place-items:center;overflow:hidden;box-shadow:0 0 0 2px var(--line)}
+.kp-av img{width:100%;height:100%;object-fit:cover;object-position:top}
+.kp-av b{font:800 15px var(--disp)}
+.kp-txt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.kp-nm{font-weight:700;font-size:15px;display:flex;align-items:center;gap:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kp-nm em{font:700 9px var(--mono);font-style:normal;letter-spacing:.06em;text-transform:uppercase;background:var(--accent);color:var(--ink);padding:2px 6px;border-radius:999px;flex:none}
+.kp-line{font-size:13px;font-weight:600}
+.kp-sub{font:500 11px var(--mono);color:var(--muted)}
+.kp-note{font:800 18px var(--disp);color:var(--muted)}
+.kp-row.top .kp-note{color:var(--accent)}
+/* conteneurs (une seule colonne, comme sur téléphone, à toutes les tailles) */
+.cards{display:flex;flex-direction:column;gap:10px}
+.mlay,.mlay-l,.mlay-r{display:flex;flex-direction:column;gap:20px;min-width:0}
+/* écran large : boutons et cartes réagissent au survol de la souris */
+@media (hover:hover){
+  .card,.chip,.seg button,.br-nav button{transition:background .15s,transform .15s}
+  a.card:hover,.round .card:hover{background:var(--surface2)}
+  .chip:not(.on):hover,.seg button:not(.on):hover{color:var(--text)}
+}
+.br-col.next:not(.last) .br-slot{padding-right:14px} /* colonne du milieu (3 tours affichés) : traits des deux côtés */
+/* photo de joueur (tennis) */
+.av-wrap{display:flex;flex-direction:column;align-items:center}
+/* classement tennis : petite photo ronde + drapeau en pastille */
+.av-sm{display:inline-flex;flex:none}
+.av.photo.sm{width:30px;height:30px}
+.av.photo.sm .flag-badge{width:13px;height:9px;right:-3px;bottom:-1px;border-radius:2px}
+.av-flag-sm{width:30px;height:20px;object-fit:contain;flex:none} /* même largeur que la photo : noms alignés */
+.tr .team{gap:10px}
